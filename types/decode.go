@@ -61,6 +61,46 @@ func decodeSequence(val tlv.Value, out interface{}) error {
 	return nil
 }
 
+func decodeList(val tlv.Value, out interface{}) error {
+	v := reflect.ValueOf(out)
+	if v.Kind() != reflect.Pointer || v.IsNil() {
+		return errors.New("can't decode list: out is non-pointer or nil")
+	}
+
+	e := v.Elem()
+	t := e.Type()
+
+	if e.Kind() != reflect.Slice {
+		return errors.New("can't decode list: out is not a pointer to a slice")
+	}
+
+	if val.Type() != tlv.List {
+		return fmt.Errorf("can't decode value of type %s into list %s", val.Type(), t.Name())
+	}
+
+	list := val.List()
+	length := val.Length()
+
+	slice := reflect.MakeSlice(t, length, length)
+
+	for i := range length {
+		item := slice.Index(i)
+		itemInterface := item.Addr().Interface()
+		if itemDecoder, ok := itemInterface.(SMLDecoder); ok {
+			err := itemDecoder.DecodeSML(list[i])
+			if err != nil {
+				return fmt.Errorf("failed to decode item %d into list %s: %w", i, t.Name(), err)
+			}
+		} else {
+			return fmt.Errorf("list %s has unsupported type", t.Name())
+		}
+	}
+
+	e.Set(slice)
+
+	return nil
+}
+
 type ChoiceTag uint32
 
 func (t ChoiceTag) MarshalJSON() ([]byte, error) {
