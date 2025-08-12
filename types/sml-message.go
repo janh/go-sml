@@ -49,10 +49,10 @@ type SML_MessageBody Choice
 
 func (m *SML_MessageBody) DecodeSML(val tlv.Value) error {
 	return decodeChoice(val, m, map[ChoiceTag]interface{}{
-		ChoiceTagOpenRequest:              (*tlv.Value)(nil),
-		ChoiceTagOpenResponse:             (*tlv.Value)(nil),
-		ChoiceTagCloseRequest:             (*tlv.Value)(nil),
-		ChoiceTagCloseResponse:            (*tlv.Value)(nil),
+		ChoiceTagOpenRequest:              (*SML_PublicOpen_Req)(nil),
+		ChoiceTagOpenResponse:             (*SML_PublicOpen_Res)(nil),
+		ChoiceTagCloseRequest:             (*SML_PublicClose_Req)(nil),
+		ChoiceTagCloseResponse:            (*SML_PublicClose_Res)(nil),
 		ChoiceTagGetProfilePackRequest:    (*tlv.Value)(nil),
 		ChoiceTagGetProfilePackResponse:   (*tlv.Value)(nil),
 		ChoiceTagGetProfileListRequest:    (*tlv.Value)(nil),
