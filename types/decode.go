@@ -165,3 +165,40 @@ func decodeChoice(val tlv.Value, out interface{}, typedNils map[ChoiceTag]interf
 
 	return nil
 }
+
+type ImplicitChoice struct {
+	Val interface{}
+}
+
+func decodeImplicitChoice(val tlv.Value, out interface{}, typedNils []interface{}) error {
+	choiceType := reflect.TypeOf((*ImplicitChoice)(nil))
+
+	v := reflect.ValueOf(out)
+	if v.IsNil() || !v.CanConvert(choiceType) {
+		return errors.New("can't decode implicit choice: out is not a pointer to a ImplicitChoice struct")
+	}
+
+	t := v.Elem().Type()
+	choice, _ := v.Convert(choiceType).Interface().(*ImplicitChoice)
+
+	for _, typedNil := range typedNils {
+		itemType := reflect.TypeOf(typedNil).Elem()
+		if itemType == reflect.TypeOf((*tlv.Value)(nil)).Elem() {
+			choice.Val = val
+			return nil
+		} else {
+			item := reflect.New(itemType)
+			itemInterface := item.Interface()
+			if itemDecoder, ok := itemInterface.(SMLDecoder); ok {
+				err := itemDecoder.DecodeSML(val)
+				if err == nil {
+					choice.Val = item.Elem().Interface()
+					return nil
+				}
+			}
+		}
+	}
+
+	return fmt.Errorf("failed to decode value of type %s with length %d into implicit choice %s",
+		val.Type(), val.Length(), t.Name())
+}
