@@ -11,6 +11,7 @@ import (
 type Value struct {
 	Val     float64 `json:"val"`
 	Unit    Unit    `json:"unit"`
+	Derived bool    `json:"derived,omitempty"`
 }
 
 func (v Value) String() string {

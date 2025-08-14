@@ -117,6 +117,8 @@ func ExtractMeterData(messages []types.SML_Message) (meter.Data, error) {
 		}
 	}
 
+	addDerivedValues(&data)
+
 	return data, nil
 }
 
@@ -197,4 +199,109 @@ func getScaledValue(entry types.SML_ListEntry) (float64, error) {
 	}
 
 	return val, nil
+}
+
+func addDerivedValues(d *meter.Data) {
+	addSumIfNotExists(d, meter.TypeEnergyInTotal, []meter.Type{
+		meter.TypeEnergyInTariff1,
+		meter.TypeEnergyInTariff2,
+		meter.TypeEnergyInTariff3,
+		meter.TypeEnergyInTariff4,
+	})
+
+	addSumIfNotExists(d, meter.TypeEnergyOutTotal, []meter.Type{
+		meter.TypeEnergyOutTariff1,
+		meter.TypeEnergyOutTariff2,
+		meter.TypeEnergyOutTariff3,
+		meter.TypeEnergyOutTariff4,
+	})
+
+	addSumIfNotExists(d, meter.TypePowerInTotal, []meter.Type{
+		meter.TypePowerInPhase1,
+		meter.TypePowerInPhase2,
+		meter.TypePowerInPhase3,
+	})
+
+	addSumIfNotExists(d, meter.TypePowerOutTotal, []meter.Type{
+		meter.TypePowerOutPhase1,
+		meter.TypePowerOutPhase2,
+		meter.TypePowerOutPhase3,
+	})
+
+	addInOutIfNotExists(d, meter.TypePowerTotal, meter.TypePowerInTotal, meter.TypePowerOutTotal)
+	addInOutIfNotExists(d, meter.TypePowerPhase1, meter.TypePowerInPhase1, meter.TypePowerOutPhase1)
+	addInOutIfNotExists(d, meter.TypePowerPhase2, meter.TypePowerInPhase2, meter.TypePowerOutPhase2)
+	addInOutIfNotExists(d, meter.TypePowerPhase3, meter.TypePowerInPhase3, meter.TypePowerOutPhase3)
+
+	addSumIfNotExists(d, meter.TypePowerTotal, []meter.Type{
+		meter.TypePowerPhase1,
+		meter.TypePowerPhase2,
+		meter.TypePowerPhase3,
+	})
+}
+
+func addSumIfNotExists(d *meter.Data, sumType meter.Type, individualTypes []meter.Type) {
+	if _, ok := d.Values[sumType]; ok {
+		return
+	}
+
+	var valid bool
+	var value meter.Value
+
+	for _, t := range individualTypes {
+		if item, ok := d.Values[t]; ok {
+			if !valid {
+				value = item
+				valid = true
+			} else {
+				if item.Unit != value.Unit {
+					return
+				}
+				value.Val += item.Val
+			}
+		}
+	}
+
+	if valid {
+		value.Derived = true
+		d.Values[sumType] = value
+	}
+}
+
+func addInOutIfNotExists(d *meter.Data, inOutType, inType, outType meter.Type) {
+	if _, ok := d.Values[inOutType]; ok {
+		return
+	}
+
+	var valid bool
+	var value meter.Value
+
+	if itemIn, ok := d.Values[inType]; ok {
+		if !valid {
+			value.Unit = itemIn.Unit
+			valid = true
+		} else {
+			if itemIn.Unit != value.Unit {
+				return
+			}
+		}
+		value.Val += itemIn.Val
+	}
+
+	if itemOut, ok := d.Values[outType]; ok {
+		if !valid {
+			value.Unit = itemOut.Unit
+			valid = true
+		} else {
+			if itemOut.Unit != value.Unit {
+				return
+			}
+		}
+		value.Val -= itemOut.Val
+	}
+
+	if valid {
+		value.Derived = true
+		d.Values[inOutType] = value
+	}
 }
