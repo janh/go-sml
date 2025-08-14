@@ -48,6 +48,4 @@ func (o *Optional[T]) DecodeSML(val tlv.Value) error {
 	} else {
 		return errors.New("invalid Optional type")
 	}
-
-	return nil
 }
