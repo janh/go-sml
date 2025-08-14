@@ -13,3 +13,11 @@ type SML_Unit Unsigned8
 func (u *SML_Unit) DecodeSML(val tlv.Value) error {
 	return (*Unsigned8)(u).DecodeSML(val)
 }
+
+var (
+	UnitWatts     = SML_Unit(27)
+	UnitWattHours = SML_Unit(30)
+	UnitAmperes   = SML_Unit(33)
+	UnitVolts     = SML_Unit(35)
+	UnitHertz     = SML_Unit(44)
+)
