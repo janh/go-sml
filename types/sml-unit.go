@@ -15,6 +15,7 @@ func (u *SML_Unit) DecodeSML(val tlv.Value) error {
 }
 
 var (
+	UnitDegrees   = SML_Unit(8)
 	UnitWatts     = SML_Unit(27)
 	UnitWattHours = SML_Unit(30)
 	UnitAmperes   = SML_Unit(33)
