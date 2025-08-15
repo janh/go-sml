@@ -37,6 +37,9 @@ func ExtractMeterData(messages []types.SML_Message) (meter.Data, error) {
 
 				switch obis {
 
+				case "0.0.9", "96.1.0":
+					err = addMeterID(&data, item)
+
 				case "1.8.0":
 					err = addEnergyValue(&data, item, meter.TypeEnergyInTotal)
 				case "1.8.1":
@@ -140,6 +143,17 @@ func ExtractMeterData(messages []types.SML_Message) (meter.Data, error) {
 	addDerivedValues(&data)
 
 	return data, nil
+}
+
+func addMeterID(d *meter.Data, entry types.SML_ListEntry) error {
+	octetString, ok := entry.Value.Val.(types.OctetString)
+	if !ok {
+		return errors.New("meter ID value has incompatible type")
+	}
+
+	d.MeterID = []byte(octetString)
+
+	return nil
 }
 
 func addEnergyValue(d *meter.Data, entry types.SML_ListEntry, valueType meter.Type) error {

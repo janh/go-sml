@@ -5,5 +5,6 @@
 package meter
 
 type Data struct {
-	Values map[Type]Value `json:"values"`
+	MeterID ID             `json:"meter_id"`
+	Values  map[Type]Value `json:"values"`
 }
