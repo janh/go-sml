@@ -7,6 +7,7 @@ package meter
 type Unit string
 
 var (
+	UnitDegrees       Unit = "°"
 	UnitWatts         Unit = "W"
 	UnitKiloWattHours Unit = "kWh"
 	UnitAmperes       Unit = "A"

@@ -44,5 +44,16 @@ var (
 	TypeVoltagePhase2 Type = "voltage_phase2"
 	TypeVoltagePhase3 Type = "voltage_phase3"
 
+	TypePhaseAngleUL1ToUL2 Type = "phase_angle_U-L1_to_U-L2"
+	TypePhaseAngleUL1ToUL3 Type = "phase_angle_U-L1_to_U-L3"
+	TypePhaseAngleUL2ToUL1 Type = "phase_angle_U-L2_to_U-L1"
+	TypePhaseAngleUL2ToUL3 Type = "phase_angle_U-L2_to_U-L3"
+	TypePhaseAngleUL3ToUL1 Type = "phase_angle_U-L3_to_U-L1"
+	TypePhaseAngleUL3ToUL2 Type = "phase_angle_U-L3_to_U-L2"
+
+	TypePhaseAngleUL1ToIL1 Type = "phase_angle_U-L1_to_I-L1"
+	TypePhaseAngleUL2ToIL2 Type = "phase_angle_U-L2_to_I-L2"
+	TypePhaseAngleUL3ToIL3 Type = "phase_angle_U-L3_to_I-L3"
+
 	TypeFrequency Type = "frequency"
 )

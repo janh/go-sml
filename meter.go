@@ -103,6 +103,26 @@ func ExtractMeterData(messages []types.SML_Message) (meter.Data, error) {
 				case "72.7.0":
 					err = addVoltageValue(&data, item, meter.TypeVoltagePhase3)
 
+				case "81.7.1":
+					err = addPhaseAngleValue(&data, item, meter.TypePhaseAngleUL1ToUL2)
+				case "81.7.2":
+					err = addPhaseAngleValue(&data, item, meter.TypePhaseAngleUL1ToUL3)
+				case "81.7.10":
+					err = addPhaseAngleValue(&data, item, meter.TypePhaseAngleUL2ToUL1)
+				case "81.7.12":
+					err = addPhaseAngleValue(&data, item, meter.TypePhaseAngleUL2ToUL3)
+				case "81.7.20":
+					err = addPhaseAngleValue(&data, item, meter.TypePhaseAngleUL3ToUL1)
+				case "81.7.21":
+					err = addPhaseAngleValue(&data, item, meter.TypePhaseAngleUL3ToUL2)
+
+				case "81.7.4":
+					err = addPhaseAngleValue(&data, item, meter.TypePhaseAngleUL1ToIL1)
+				case "81.7.15":
+					err = addPhaseAngleValue(&data, item, meter.TypePhaseAngleUL2ToIL2)
+				case "81.7.26":
+					err = addPhaseAngleValue(&data, item, meter.TypePhaseAngleUL3ToIL3)
+
 				case "14.7.0":
 					err = addFrequencyValue(&data, item, meter.TypeFrequency)
 
@@ -136,6 +156,10 @@ func addCurrentValue(d *meter.Data, entry types.SML_ListEntry, valueType meter.T
 
 func addVoltageValue(d *meter.Data, entry types.SML_ListEntry, valueType meter.Type) error {
 	return addValue(d, entry, valueType, meter.UnitVolts, types.UnitVolts, 1)
+}
+
+func addPhaseAngleValue(d *meter.Data, entry types.SML_ListEntry, valueType meter.Type) error {
+	return addValue(d, entry, valueType, meter.UnitDegrees, types.UnitDegrees, 1)
 }
 
 func addFrequencyValue(d *meter.Data, entry types.SML_ListEntry, valueType meter.Type) error {
@@ -238,6 +262,17 @@ func addDerivedValues(d *meter.Data) {
 		meter.TypePowerPhase2,
 		meter.TypePowerPhase3,
 	})
+
+	addReverseAngleIfNotExists(d, meter.TypePhaseAngleUL1ToUL2, meter.TypePhaseAngleUL2ToUL1)
+	addReverseAngleIfNotExists(d, meter.TypePhaseAngleUL2ToUL3, meter.TypePhaseAngleUL3ToUL2)
+	addReverseAngleIfNotExists(d, meter.TypePhaseAngleUL3ToUL1, meter.TypePhaseAngleUL1ToUL3)
+
+	addAnglesIfNotExists(d, meter.TypePhaseAngleUL1ToUL2, meter.TypePhaseAngleUL2ToUL1,
+		meter.TypePhaseAngleUL2ToUL3, meter.TypePhaseAngleUL3ToUL1)
+	addAnglesIfNotExists(d, meter.TypePhaseAngleUL2ToUL3, meter.TypePhaseAngleUL3ToUL2,
+		meter.TypePhaseAngleUL3ToUL1, meter.TypePhaseAngleUL1ToUL2)
+	addAnglesIfNotExists(d, meter.TypePhaseAngleUL3ToUL1, meter.TypePhaseAngleUL1ToUL3,
+		meter.TypePhaseAngleUL1ToUL2, meter.TypePhaseAngleUL2ToUL3)
 }
 
 func addSumIfNotExists(d *meter.Data, sumType meter.Type, individualTypes []meter.Type) {
@@ -303,5 +338,61 @@ func addInOutIfNotExists(d *meter.Data, inOutType, inType, outType meter.Type) {
 	if valid {
 		value.Derived = true
 		d.Values[inOutType] = value
+	}
+}
+
+func addReverseAngleIfNotExists(d *meter.Data, angle1Type, angle2Type meter.Type) {
+	itemAngle1, ok1 := d.Values[angle1Type]
+	itemAngle2, ok2 := d.Values[angle2Type]
+
+	if !ok1 && ok2 {
+		if itemAngle2.Unit != meter.UnitDegrees {
+			return
+		}
+		d.Values[angle1Type] = meter.Value{
+			Val:     math.Mod(360-itemAngle2.Val, 360),
+			Unit:    meter.UnitDegrees,
+			Derived: true,
+		}
+	} else if !ok2 && ok1 {
+		if itemAngle1.Unit != meter.UnitDegrees {
+			return
+		}
+		d.Values[angle2Type] = meter.Value{
+			Val:     math.Mod(360-itemAngle1.Val, 360),
+			Unit:    meter.UnitDegrees,
+			Derived: true,
+		}
+	}
+}
+
+func addAnglesIfNotExists(d *meter.Data, destType, reverseType, src1Type, src2Type meter.Type) {
+	if _, ok := d.Values[destType]; ok {
+		return
+	}
+
+	itemSrc1, ok := d.Values[src1Type]
+	if !ok || itemSrc1.Unit != meter.UnitDegrees {
+		return
+	}
+
+	itemSrc2, ok := d.Values[src2Type]
+	if !ok || itemSrc2.Unit != meter.UnitDegrees {
+		return
+	}
+
+	val := math.Mod(720-itemSrc1.Val-itemSrc2.Val, 360)
+	valReverse := math.Mod(360-val, 360)
+
+	d.Values[destType] = meter.Value{
+		Val:     val,
+		Unit:    meter.UnitDegrees,
+		Derived: true,
+	}
+
+	d.Values[reverseType] = meter.Value{
+		Val:     valReverse,
+		Unit:    meter.UnitDegrees,
+		Derived: true,
 	}
 }
