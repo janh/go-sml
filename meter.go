@@ -257,6 +257,13 @@ func addDerivedValues(d *meter.Data) {
 	addInOutIfNotExists(d, meter.TypePowerPhase2, meter.TypePowerInPhase2, meter.TypePowerOutPhase2)
 	addInOutIfNotExists(d, meter.TypePowerPhase3, meter.TypePowerInPhase3, meter.TypePowerOutPhase3)
 
+	addPowerIfNotExists(d, meter.TypePowerPhase1,
+		meter.TypeVoltagePhase1, meter.TypeCurrentPhase1, meter.TypePhaseAngleUL1ToIL1)
+	addPowerIfNotExists(d, meter.TypePowerPhase2,
+		meter.TypeVoltagePhase2, meter.TypeCurrentPhase2, meter.TypePhaseAngleUL2ToIL2)
+	addPowerIfNotExists(d, meter.TypePowerPhase3,
+		meter.TypeVoltagePhase3, meter.TypeCurrentPhase3, meter.TypePhaseAngleUL3ToIL3)
+
 	addSumIfNotExists(d, meter.TypePowerTotal, []meter.Type{
 		meter.TypePowerPhase1,
 		meter.TypePowerPhase2,
@@ -395,4 +402,35 @@ func addAnglesIfNotExists(d *meter.Data, destType, reverseType, src1Type, src2Ty
 		Unit:    meter.UnitDegrees,
 		Derived: true,
 	}
+}
+
+func addPowerIfNotExists(d *meter.Data, powerType, voltageType, currentType, angleType meter.Type) {
+	if _, ok := d.Values[powerType]; ok {
+		return
+	}
+
+	itemVoltage, ok := d.Values[voltageType]
+	if !ok || itemVoltage.Unit != meter.UnitVolts {
+		return
+	}
+
+	itemCurrent, ok := d.Values[currentType]
+	if !ok || itemCurrent.Unit != meter.UnitAmperes {
+		return
+	}
+
+	itemAngle, ok := d.Values[angleType]
+	if !ok || itemAngle.Unit != meter.UnitDegrees {
+		return
+	}
+
+	val := itemVoltage.Val * itemCurrent.Val * math.Cos(itemAngle.Val*math.Pi/180)
+
+	value := meter.Value{
+		Val:     val,
+		Unit:    meter.UnitWatts,
+		Derived: true,
+	}
+
+	d.Values[powerType] = value
 }
