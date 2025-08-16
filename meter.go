@@ -157,31 +157,31 @@ func addMeterID(d *meter.Data, entry types.SML_ListEntry) error {
 }
 
 func addEnergyValue(d *meter.Data, entry types.SML_ListEntry, valueType meter.Type) error {
-	return addValue(d, entry, valueType, meter.UnitKiloWattHours, types.UnitWattHours, 0.001)
+	return addValue(d, entry, valueType, meter.UnitKiloWattHours, types.UnitWattHours, -3)
 }
 
 func addPowerValue(d *meter.Data, entry types.SML_ListEntry, valueType meter.Type) error {
-	return addValue(d, entry, valueType, meter.UnitWatts, types.UnitWatts, 1)
+	return addValue(d, entry, valueType, meter.UnitWatts, types.UnitWatts, 0)
 }
 
 func addCurrentValue(d *meter.Data, entry types.SML_ListEntry, valueType meter.Type) error {
-	return addValue(d, entry, valueType, meter.UnitAmperes, types.UnitAmperes, 1)
+	return addValue(d, entry, valueType, meter.UnitAmperes, types.UnitAmperes, 0)
 }
 
 func addVoltageValue(d *meter.Data, entry types.SML_ListEntry, valueType meter.Type) error {
-	return addValue(d, entry, valueType, meter.UnitVolts, types.UnitVolts, 1)
+	return addValue(d, entry, valueType, meter.UnitVolts, types.UnitVolts, 0)
 }
 
 func addPhaseAngleValue(d *meter.Data, entry types.SML_ListEntry, valueType meter.Type) error {
-	return addValue(d, entry, valueType, meter.UnitDegrees, types.UnitDegrees, 1)
+	return addValue(d, entry, valueType, meter.UnitDegrees, types.UnitDegrees, 0)
 }
 
 func addFrequencyValue(d *meter.Data, entry types.SML_ListEntry, valueType meter.Type) error {
-	return addValue(d, entry, valueType, meter.UnitHertz, types.UnitHertz, 1)
+	return addValue(d, entry, valueType, meter.UnitHertz, types.UnitHertz, 0)
 }
 
 func addValue(d *meter.Data, entry types.SML_ListEntry, valueType meter.Type,
-	valueUnit meter.Unit, expectedUnit types.SML_Unit, factor float64) error {
+	valueUnit meter.Unit, expectedUnit types.SML_Unit, addScaler int8) error {
 
 	var value meter.Value
 
@@ -190,16 +190,14 @@ func addValue(d *meter.Data, entry types.SML_ListEntry, valueType meter.Type,
 			entry.Unit.Val, hex.EncodeToString(entry.ObjName), expectedUnit)
 	}
 
-	val, err := getScaledValue(entry)
+	val, scaler, err := getValue(entry)
 	if err != nil {
 		return fmt.Errorf("failed get value for object name %s: %w",
 			hex.EncodeToString(entry.ObjName), err)
 	}
 
 	value.Val = val
-	if factor != 1 {
-		value.Val *= factor
-	}
+	value.Scaler = scaler + addScaler
 
 	value.Unit = valueUnit
 
@@ -208,35 +206,34 @@ func addValue(d *meter.Data, entry types.SML_ListEntry, valueType meter.Type,
 	return nil
 }
 
-func getScaledValue(entry types.SML_ListEntry) (float64, error) {
-	var val float64
-
+func getValue(entry types.SML_ListEntry) (val int64, scaler int8, err error) {
 	switch x := entry.Value.Val.(type) {
 	case types.Integer8:
-		val = float64(x)
+		val = int64(x)
 	case types.Integer16:
-		val = float64(x)
+		val = int64(x)
 	case types.Integer32:
-		val = float64(x)
+		val = int64(x)
 	case types.Integer64:
-		val = float64(x)
+		val = int64(x)
 	case types.Unsigned8:
-		val = float64(x)
+		val = int64(x)
 	case types.Unsigned16:
-		val = float64(x)
+		val = int64(x)
 	case types.Unsigned32:
-		val = float64(x)
+		val = int64(x)
 	case types.Unsigned64:
-		val = float64(x)
+		val = int64(x)
 	default:
-		return 0, errors.New("value has incompatible type")
+		err = errors.New("value has incompatible type")
+		return
 	}
 
 	if entry.Scaler.Valid {
-		val *= math.Pow10(int(entry.Scaler.Val))
+		scaler = int8(entry.Scaler.Val)
 	}
 
-	return val, nil
+	return
 }
 
 func addDerivedValues(d *meter.Data) {
@@ -313,6 +310,7 @@ func addSumIfNotExists(d *meter.Data, sumType meter.Type, individualTypes []mete
 				if item.Unit != value.Unit {
 					return
 				}
+				normalizeScalers(&value, &item)
 				value.Val += item.Val
 			}
 		}
@@ -341,6 +339,7 @@ func addInOutIfNotExists(d *meter.Data, inOutType, inType, outType meter.Type) {
 				return
 			}
 		}
+		normalizeScalers(&value, &itemIn)
 		value.Val += itemIn.Val
 	}
 
@@ -353,6 +352,7 @@ func addInOutIfNotExists(d *meter.Data, inOutType, inType, outType meter.Type) {
 				return
 			}
 		}
+		normalizeScalers(&value, &itemOut)
 		value.Val -= itemOut.Val
 	}
 
@@ -367,23 +367,27 @@ func addReverseAngleIfNotExists(d *meter.Data, angle1Type, angle2Type meter.Type
 	itemAngle2, ok2 := d.Values[angle2Type]
 
 	if !ok1 && ok2 {
-		if itemAngle2.Unit != meter.UnitDegrees {
-			return
-		}
-		d.Values[angle1Type] = meter.Value{
-			Val:     math.Mod(360-itemAngle2.Val, 360),
-			Unit:    meter.UnitDegrees,
-			Derived: true,
-		}
+		addReverseAngle(d, angle1Type, itemAngle2)
 	} else if !ok2 && ok1 {
-		if itemAngle1.Unit != meter.UnitDegrees {
-			return
-		}
-		d.Values[angle2Type] = meter.Value{
-			Val:     math.Mod(360-itemAngle1.Val, 360),
-			Unit:    meter.UnitDegrees,
-			Derived: true,
-		}
+		addReverseAngle(d, angle2Type, itemAngle1)
+	}
+}
+
+func addReverseAngle(d *meter.Data, targetType meter.Type, srcItem meter.Value) {
+	if srcItem.Unit != meter.UnitDegrees {
+		return
+	}
+
+	factor := getScalerFractionFactor(srcItem.Scaler)
+	if factor < 1 {
+		return
+	}
+
+	d.Values[targetType] = meter.Value{
+		Val:     (360*factor - srcItem.Val) % (360 * factor),
+		Scaler:  srcItem.Scaler,
+		Unit:    meter.UnitDegrees,
+		Derived: true,
 	}
 }
 
@@ -402,17 +406,25 @@ func addAnglesIfNotExists(d *meter.Data, destType, reverseType, src1Type, src2Ty
 		return
 	}
 
-	val := math.Mod(720-itemSrc1.Val-itemSrc2.Val, 360)
-	valReverse := math.Mod(360-val, 360)
+	scaler := normalizeScalers(&itemSrc1, &itemSrc2)
+	factor := getScalerFractionFactor(scaler)
+	if factor < 1 {
+		return
+	}
+
+	val := (720*factor - itemSrc1.Val - itemSrc2.Val) % (360 * factor)
+	valReverse := (360*factor - val) % (360 * factor)
 
 	d.Values[destType] = meter.Value{
 		Val:     val,
+		Scaler:  scaler,
 		Unit:    meter.UnitDegrees,
 		Derived: true,
 	}
 
 	d.Values[reverseType] = meter.Value{
 		Val:     valReverse,
+		Scaler:  scaler,
 		Unit:    meter.UnitDegrees,
 		Derived: true,
 	}
@@ -438,13 +450,42 @@ func addPowerIfNotExists(d *meter.Data, powerType, voltageType, currentType, ang
 		return
 	}
 
-	val := itemVoltage.Val * itemCurrent.Val * math.Cos(itemAngle.Val*math.Pi/180)
+	val := itemVoltage.ValFloat64() * itemCurrent.ValFloat64() * math.Cos(itemAngle.ValFloat64()*math.Pi/180)
 
 	value := meter.Value{
-		Val:     val,
+		Val:     int64(math.Round(val * 10)),
+		Scaler:  -1,
 		Unit:    meter.UnitWatts,
 		Derived: true,
 	}
 
 	d.Values[powerType] = value
+}
+
+func normalizeScalers(itemA, itemB *meter.Value) int8 {
+	for itemA.Scaler < itemB.Scaler {
+		itemB.Scaler--
+		itemB.Val *= 10
+	}
+
+	for itemB.Scaler < itemA.Scaler {
+		itemA.Scaler--
+		itemA.Val *= 10
+	}
+
+	return itemA.Scaler
+}
+
+func getScalerFractionFactor(scaler int8) int64 {
+	if scaler > 0 {
+		return -1
+	}
+
+	var factor int64 = 1
+	for scaler < 0 {
+		factor *= 10
+		scaler++
+	}
+
+	return factor
 }
